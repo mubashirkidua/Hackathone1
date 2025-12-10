@@ -1,0 +1,148 @@
+openapi: 3.0.0
+info:
+  title: RAG Chatbot API
+  description: API for the RAG-based chatbot that answers questions from book content
+  version: 1.0.0
+servers:
+  - url: https://api.airoboticsbook.com
+    description: Production server
+  - url: http://localhost:8000
+    description: Development server
+
+paths:
+  /rag/chat:
+    post:
+      summary: Chat with the RAG bot
+      description: Send a message to the RAG chatbot and receive a response based on book content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - message
+              properties:
+                message:
+                  type: string
+                  description: The user's message or question
+                session_id:
+                  type: string
+                  format: uuid
+                  description: Optional session ID to maintain conversation context
+                selected_text:
+                  type: string
+                  description: Optional text selected by the user for focused questioning
+      responses:
+        '200':
+          description: Chat response generated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  response:
+                    type: string
+                    description: The chatbot's response
+                  sources:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Source'
+                  session_id:
+                    type: string
+                    format: uuid
+                    description: The session ID (new or existing)
+                  tokens_used:
+                    type: integer
+                    description: Number of tokens used in the response
+        '400':
+          description: Bad request - invalid input
+        '429':
+          description: Rate limited - too many requests
+
+  /rag/retrieve:
+    post:
+      summary: Retrieve relevant content
+      description: Retrieve relevant content from the book based on the query
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - query
+              properties:
+                query:
+                  type: string
+                  description: The query to search for in the knowledge base
+                top_k:
+                  type: integer
+                  default: 5
+                  minimum: 1
+                  maximum: 20
+                  description: Number of results to return
+                selected_text:
+                  type: string
+                  description: Optional text selected by the user for focused retrieval
+      responses:
+        '200':
+          description: Relevant content retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RetrievalResult'
+                  query:
+                    type: string
+                    description: The original query
+        '400':
+          description: Bad request - invalid input
+
+components:
+  schemas:
+    Source:
+      type: object
+      properties:
+        content_id:
+          type: string
+          description: ID of the source content
+        title:
+          type: string
+          description: Title of the source
+        url:
+          type: string
+          format: uri
+          description: URL to the source content
+        snippet:
+          type: string
+          description: Excerpt from the source
+        score:
+          type: number
+          format: float
+          description: Relevance score of the source
+
+    RetrievalResult:
+      type: object
+      properties:
+        content_id:
+          type: string
+          description: ID of the retrieved content
+        title:
+          type: string
+          description: Title of the retrieved content
+        content:
+          type: string
+          description: The retrieved content
+        source_url:
+          type: string
+          format: uri
+          description: URL to the original source
+        score:
+          type: number
+          format: float
+          description: Relevance score
